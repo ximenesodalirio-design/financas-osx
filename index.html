@@ -320,10 +320,22 @@ nav button{font-size:11px}
     <form id="fLogin" data-m="login" class="gbox"><h2>Entrar</h2><p>Use o e-mail e a senha do seu acesso.</p>
       <input type="email" id="gEmail" placeholder="E-mail" autocomplete="email" required aria-label="E-mail">
       <input type="password" id="gPass" placeholder="Senha" autocomplete="current-password" required aria-label="Senha">
-      <button class="btn">Entrar</button><button type="button" class="link" id="gForgot" style="background:none;border:0;justify-self:start">Esqueci a senha</button></form>
+      <button class="btn">Entrar</button><button type="button" class="link" id="gForgot" style="background:none;border:0;justify-self:start">Esqueci a senha</button>
+      <button type="button" class="btn sec" id="gToCad">Ainda não tem conta? Teste grátis por 7 dias</button></form>
+    <form id="fCad" data-m="cad" class="gbox" hidden><h2>Teste grátis por 7 dias</h2><p>Sem cartão. Depois do teste, assine para continuar usando.</p>
+      <input id="cNomeU" placeholder="Seu nome ou do seu negócio" autocomplete="name" required maxlength="50" aria-label="Nome">
+      <input type="email" id="cEmailU" placeholder="E-mail" autocomplete="email" required aria-label="E-mail">
+      <input type="password" id="cPassU" placeholder="Crie uma senha (mín. 8 caracteres)" autocomplete="new-password" required minlength="8" aria-label="Senha">
+      <button class="btn">Começar o teste grátis</button>
+      <button type="button" class="link" id="gToLogin" style="background:none;border:0;justify-self:start">Já tenho conta: entrar</button></form>
     <form id="fNova" data-m="nova" class="gbox" hidden><h2>Nova senha</h2>
       <input type="password" id="gNova" placeholder="Nova senha (mín. 8 caracteres)" autocomplete="new-password" required aria-label="Nova senha">
       <button class="btn">Salvar senha</button></form>
+    <div data-m="fim" class="gbox" hidden><h2>Seu teste grátis terminou</h2>
+      <p>Gostou? Assine para continuar organizando as suas finanças. Os seus dados estão guardados e voltam assim que o pagamento for confirmado.</p>
+      <a class="btn payLink" target="_blank" rel="noopener" style="text-align:center;text-decoration:none">Assinar agora</a>
+      <button type="button" class="btn sec gCsv2">Exportar meus dados</button>
+      <button type="button" class="link gOut2" style="background:none;border:0;justify-self:start">Sair</button></div>
     <div data-m="bloq" class="gbox" hidden><h2>Acesso suspenso</h2>
       <p>A mensalidade está em aberto há mais de 5 dias. Assim que o pagamento for confirmado, o acesso volta sozinho. Os seus dados estão guardados.</p>
       <a class="btn" href="https://wa.me/5519992119479" target="_blank" rel="noopener" style="text-align:center;text-decoration:none">Regularizar com a OSX · (19) 99211-9479</a>
@@ -721,17 +733,21 @@ $('#week').onclick=e=>{const ok=e.target.closest('[data-ok]');if(ok){const x=S.t
  const b=e.target.closest('[data-id]');if(b)openTx(S.tx.find(x=>x.id===b.dataset.id))};
 
 // login, nuvem e assinatura
+const PAY_LINK=''; // link de assinatura do Asaas (Link de pagamento recorrente). Vazio = WhatsApp da OSX
 const SUPA=location.hostname.endsWith('github.io')?{url:'https://wxvgvpokldetpjukhzzb.supabase.co',key:'sb_publishable_zjR23IkKkniwKjeW6PrrAQ_uMSpEWrK'}:{url:'',key:''}; // login só no endereço do GitHub Pages // preencher com a Project URL e a chave anon do Supabase
 const ACC='osxfin.acc';
 let sb=null,user=null,acc=null,pushT=null;
 const daysSince=d=>{const[a,b,c]=d.split('-').map(Number),[x,y,z]=today().split('-').map(Number);return Math.round((new Date(x,y-1,z)-new Date(a,b-1,c))/864e5)};
-function accState(a){if(!a)return'ok';if(a.status==='cancelado')return'bloq';if(a.status==='atrasado'&&a.vencido_desde){const d=daysSince(a.vencido_desde);return d>5?'bloq':'aviso'}return'ok'}
-const blocked=()=>accState(acc)==='bloq';
+function accState(a){if(!a)return'ok';if(a.status==='teste')return a.teste_ate&&a.teste_ate<today()?'fim':'teste';if(a.status==='cancelado')return'bloq';if(a.status==='atrasado'&&a.vencido_desde){const d=daysSince(a.vencido_desde);return d>5?'bloq':'aviso'}return'ok'}
+const blocked=()=>['bloq','fim'].includes(accState(acc));
+const payHref=()=>PAY_LINK||'https://wa.me/5519992119479?text='+encodeURIComponent('Olá! Quero assinar o app Finanças OSX'+(user?' ('+user.email+')':''));
 function showGate(mode,msg){const g=$('#gate');g.hidden=false;$$('#gate [data-m]').forEach(x=>x.hidden=x.dataset.m!==mode);$('#gMsg').textContent=msg||'';document.body.style.overflow='hidden'}
 function hideGate(){$('#gate').hidden=true;document.body.style.overflow=''}
 function renderAcc(){const st=accState(acc),b=$('#accBanner');
  if(st==='aviso'){const left=5-daysSince(acc.vencido_desde);b.hidden=false;b.innerHTML=`<b>Mensalidade em aberto desde ${esc(br(acc.vencido_desde))}</b><span>Regularize ${left>0?'em até '+left+' dia(s)':'hoje'} para não ter o acesso suspenso. <a href="https://wa.me/5519992119479" style="color:#fff;font-weight:600">Falar com a OSX</a></span>`}else b.hidden=true;
- if(st==='bloq')showGate('bloq');
+ if(st==='teste'){const left=-daysSince(acc.teste_ate);b.hidden=false;b.innerHTML=`<b>Teste grátis: ${left>0?'faltam '+left+' dia(s)':'último dia'}</b><span>Aproveite para lançar tudo. <a href="${esc(payHref())}" target="_blank" rel="noopener" style="color:#fff;font-weight:600">Assinar agora</a></span>`}
+ document.querySelectorAll('.payLink').forEach(a=>a.href=payHref());
+ if(st==='bloq')showGate('bloq');if(st==='fim')showGate('fim');
  $('#accRow').hidden=!user;if(user)$('#accEmail').textContent=user.email}
 function blankState(email){return{v:1,cats:CATS.map(c=>({...c,id:uid()})),prof:{nome:email?email.split('@')[0]:'Meu negócio',tipo:'mei',ativ:'servico',inss:81.05,lim:81000,saldo:0},das:{},tx:[],orc:[],rec:[]}}
 async function pull(){
@@ -739,7 +755,7 @@ async function pull(){
  acc=a||null;try{localStorage.setItem(ACC,JSON.stringify({uid:user.id,acc}))}catch(e){}
  if(d&&d.conteudo&&d.conteudo.tx){S=d.conteudo;S.orc=S.orc||[];S.rec=S.rec||[];S.das=S.das||{};S.owner=user.id}
  else{const real=S.owner===user.id||(!S.owner&&S.tx.some(x=>!x.demo));
-  if(!real)S=blankState(user.email);else S.tx=S.tx.filter(x=>!x.demo);S.owner=user.id;S.demo=false;schedulePush(0)}
+  if(!real){S=blankState(user.email);const nm=user.user_metadata&&user.user_metadata.nome;if(nm)S.prof.nome=nm}else S.tx=S.tx.filter(x=>!x.demo);S.owner=user.id;S.demo=false;schedulePush(0)}
  try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
  genRec();applyTipo();render();renderAcc()}
 function schedulePush(ms=1500){if(!sb||!user||blocked())return;clearTimeout(pushT);pushT=setTimeout(async()=>{
@@ -770,6 +786,15 @@ $('#fNova').onsubmit=async e=>{e.preventDefault();const p=$('#gNova').value;if(p
 const doLogout=async()=>{try{await sb.auth.signOut()}catch(e){}try{localStorage.removeItem(ACC);localStorage.removeItem(KEY)}catch(e){}location.reload()};
 $('#logout').onclick=doLogout;$('#gOut').onclick=doLogout;
 $('#gCsv').onclick=()=>$('#expCsv').click();
+document.querySelectorAll('.gCsv2').forEach(b=>b.onclick=()=>$('#expCsv').click());document.querySelectorAll('.gOut2').forEach(b=>b.onclick=doLogout);
+$('#gToCad').onclick=()=>showGate('cad');$('#gToLogin').onclick=()=>showGate('login');
+$('#fCad').onsubmit=async e=>{e.preventDefault();if(!sb)return;const nome=$('#cNomeU').value.trim(),email=$('#cEmailU').value.trim(),pw=$('#cPassU').value;
+ if(pw.length<8){$('#gMsg').textContent='A senha precisa ter pelo menos 8 caracteres.';return}
+ $('#gMsg').textContent='Criando a sua conta...';
+ const{data,error}=await sb.auth.signUp({email,password:pw,options:{data:{nome},emailRedirectTo:location.origin+location.pathname}});
+ if(error){$('#gMsg').textContent=/registered|already/i.test(error.message)?'Este e-mail já tem conta. Toque em "Já tenho conta: entrar".':'Não foi possível criar a conta agora. Tente de novo.';return}
+ if(data.session){user=data.session.user;hideGate();try{await pull();S.prof.nome=nome;save();render()}catch(e){}return}
+ showGate('login','Pronto! Enviamos um link de confirmação para '+email+'. Abra o e-mail (confira o spam), confirme e depois entre aqui.')};
 
 // dados
 let textMode='';
