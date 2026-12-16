@@ -18,6 +18,7 @@
 --mute:light-dark(#4a6a95,#a9c4e6);--line:light-dark(#cfe2f6,#123f7d);--hi:light-dark(#0B5FC4,#00A8F8);--soft:light-dark(#EAF4FD,#00214f)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 h1,h2,h3{font-family:Montserrat,Inter,sans-serif;line-height:1.1;margin:0}
 button,input,select{font:inherit;color:inherit}
@@ -226,7 +227,7 @@ nav button{font-size:11px}
   </div>
   <p class="note mt">Na visão Tudo, a retirada de pró-labore do MEI para a conta pessoal não conta como entrada nem saída, porque o dinheiro só mudou de bolso.</p>
   <p class="note">Os dados ficam guardados só neste celular. Faça backup de vez em quando.</p>
-  <p class="note">Precisa de ajuda com o seu MEI? Fale com a OSX no WhatsApp: <a href="https://wa.me/5519992119479" style="color:var(--hi)">(19) 99211-9479</a></p>
+  <p class="note">Precisa de ajuda com as suas finanças ou o seu MEI? Fale com a OSX no WhatsApp: <a href="https://wa.me/5519992119479" style="color:var(--hi)">(19) 99211-9479</a></p>
 </section>
 </main>
 
@@ -259,6 +260,7 @@ nav button{font-size:11px}
   <h3>Perfil</h3>
   <label>Seu nome ou nome do negócio<input id="pNome" maxlength="50"></label>
   <label>Você é<select id="pTipo"><option value="pf">Só pessoa física</option><option value="mei">MEI (e pessoa física)</option></select></label>
+  <div id="meiFields" class="f">
   <label>CNPJ<input id="pCnpj" inputmode="numeric" maxlength="18" placeholder="00.000.000/0000-00"></label>
   <label>Logo do seu negócio (sai no orçamento em PDF)<input type="file" id="pLogo" accept="image/png,image/jpeg,image/webp"></label>
   <div id="pLogoPrev"></div>
@@ -266,6 +268,7 @@ nav button{font-size:11px}
   <div class="two"><label>Cidade / UF<input id="pCidade" maxlength="40"></label><label>Cor da sua marca<input id="pCor" type="color" value="#002A66" style="padding:4px;height:46px"></label></div>
   <label>Atividade do MEI<select id="pAtiv"><option value="servico">Serviços (ISS R$ 5)</option><option value="comercio">Comércio ou indústria (ICMS R$ 1)</option><option value="ambos">Comércio e serviços (R$ 6)</option></select></label>
   <div class="two"><label>INSS do DAS (R$)<input id="pInss" inputmode="decimal"></label><label>Limite anual (R$)<input id="pLim" inputmode="decimal"></label></div>
+  </div>
   <label>Saldo inicial em caixa (R$)<input id="pSaldo" inputmode="decimal"></label>
   <div class="btns"><button type="button" class="btn sec" id="profCancel">Cancelar</button><button class="btn">Salvar</button></div>
 </form></dialog>
@@ -274,7 +277,7 @@ nav button{font-size:11px}
   <h3 id="catTitle">Categoria</h3>
   <label>Nome<input id="cNome" required maxlength="40"></label>
   <div class="two"><label>Tipo<select id="cTipo"><option>Saída</option><option>Entrada</option></select></label>
-  <label>Conta<select id="cConta"><option value="pes">Pessoal</option><option value="mei">MEI</option></select></label></div>
+  <label id="lcConta">Conta<select id="cConta"><option value="pes">Pessoal</option><option value="mei">MEI</option></select></label></div>
   <label>Orçamento mensal (R$, opcional)<input id="cOrc" inputmode="decimal"></label>
   <div class="btns"><button type="button" class="btn sec" id="catDel">Excluir</button><button type="button" class="btn sec" id="catCancel">Cancelar</button><button class="btn">Salvar</button></div>
 </form></dialog>
@@ -323,6 +326,7 @@ nav button{font-size:11px}
       <button class="btn">Entrar</button><button type="button" class="link" id="gForgot" style="background:none;border:0;justify-self:start">Esqueci a senha</button>
       <button type="button" class="btn sec" id="gToCad">Ainda não tem conta? Teste grátis por 7 dias</button></form>
     <form id="fCad" data-m="cad" class="gbox" hidden><h2>Teste grátis por 7 dias</h2><p>Sem cartão. Depois do teste, assine para continuar usando.</p>
+      <select id="cTipoU" aria-label="Você é" style="width:100%;font-size:16px;padding:13px;border-radius:14px;border:0;min-height:48px;color:#002A66;background:#fff"><option value="pf">Sou pessoa física</option><option value="mei">Sou MEI</option></select>
       <input id="cNomeU" placeholder="Seu nome ou do seu negócio" autocomplete="name" required maxlength="50" aria-label="Nome">
       <input type="email" id="cEmailU" placeholder="E-mail" autocomplete="email" required aria-label="E-mail">
       <input type="password" id="cPassU" placeholder="Crie uma senha (mín. 8 caracteres)" autocomplete="new-password" required minlength="8" aria-label="Senha">
@@ -489,7 +493,7 @@ function renderDas(){
 function renderMore(){renderRec();
  const p=S.prof;$('#profName').textContent=p.nome;
  $('#profDesc').textContent=p.tipo==='mei'?'MEI · '+{servico:'serviços',comercio:'comércio/indústria',ambos:'comércio e serviços'}[p.ativ]+' · DAS '+brl(dasVal()):'Pessoa física';
- const g=[['Saída','pes','Despesas pessoais'],['Saída','mei','Despesas do MEI'],['Entrada','mei','Receitas do MEI'],['Entrada','pes','Receitas pessoais']];
+ const g=[['Saída','pes','Despesas pessoais'],['Saída','mei','Despesas do MEI'],['Entrada','mei','Receitas do MEI'],['Entrada','pes','Receitas pessoais']].filter(x=>S.prof.tipo!=='pf'||x[1]==='pes');
  $('#catlist').innerHTML=g.map(([t,c,l])=>`<div class="daygroup">${l}</div>`+S.cats.filter(x=>x.t===t&&x.c===c).map(x=>`<button class="tx" data-cat="${esc(x.id)}"><span class="ic ${t==='Entrada'?'in':''}">${esc(x.n[0])}</span><span class="d"><b>${esc(x.n)}</b></span><span class="v">${x.o?brl(x.o)+'<small>por mês</small>':''}</span></button>`).join('')).join('');
  $('#clearDemo').hidden=!S.tx.some(x=>x.demo);
 }
@@ -539,14 +543,15 @@ $('#fTx').onsubmit=e=>{e.preventDefault();const v=num($('#iVal').value);if(v<=0)
 $('#txlist').onclick=e=>{const b=e.target.closest('[data-id]');if(b)openTx(S.tx.find(x=>x.id===b.dataset.id))};
 
 // perfil
-$('#openProfile').onclick=()=>{const p=S.prof;$('#pNome').value=p.nome;$('#pCnpj').value=p.cnpj||'';$('#pFone').value=p.fone||'';$('#pEmail').value=p.email||'';$('#pCidade').value=p.cidade||'';$('#pCor').value=p.cor||'#002A66';pendLogo=undefined;$('#pLogo').value='';showLogo(p.logo||'');$('#pTipo').value=p.tipo;$('#pAtiv').value=p.ativ;$('#pInss').value=fmtN(p.inss);$('#pLim').value=fmtN(p.lim);$('#pSaldo').value=fmtN(p.saldo);$('#dProf').showModal()};
+$('#openProfile').onclick=()=>{const p=S.prof;$('#pNome').value=p.nome;$('#pCnpj').value=p.cnpj||'';$('#pFone').value=p.fone||'';$('#pEmail').value=p.email||'';$('#pCidade').value=p.cidade||'';$('#pCor').value=p.cor||'#002A66';pendLogo=undefined;$('#pLogo').value='';showLogo(p.logo||'');$('#pTipo').value=p.tipo;$('#meiFields').hidden=p.tipo==='pf';$('#pAtiv').value=p.ativ;$('#pInss').value=fmtN(p.inss);$('#pLim').value=fmtN(p.lim);$('#pSaldo').value=fmtN(p.saldo);$('#dProf').showModal()};
+$('#pTipo').onchange=()=>{$('#meiFields').hidden=$('#pTipo').value==='pf'};
 $('#profCancel').onclick=()=>$('#dProf').close();
 $('#fProf').onsubmit=e=>{e.preventDefault();if(pendLogo!==undefined)S.prof.logo=pendLogo;Object.assign(S.prof,{fone:$('#pFone').value.trim(),email:$('#pEmail').value.trim(),cidade:$('#pCidade').value.trim(),cor:$('#pCor').value,cnpj:$('#pCnpj').value.trim(),nome:$('#pNome').value.trim()||'Meu negócio',tipo:$('#pTipo').value,ativ:$('#pAtiv').value,inss:num($('#pInss').value)||81.05,lim:num($('#pLim').value)||81000,saldo:num($('#pSaldo').value)});save();$('#dProf').close();applyTipo();render();toast('Perfil salvo')};
-function applyTipo(){const pf=S.prof.tipo==='pf';$('#scope').hidden=pf;$('nav button[data-v=das]').hidden=pf;$('nav button[data-v=orc]').hidden=pf;if(pf){scope='all';if(view==='das'||view==='orc')view='home'}}
+function applyTipo(){const pf=S.prof.tipo==='pf';$('#lcConta').hidden=pf;$('#scope').hidden=pf;$('nav button[data-v=das]').hidden=pf;$('nav button[data-v=orc]').hidden=pf;if(pf){scope='all';if(view==='das'||view==='orc')view='home'}}
 
 // categorias
 let ecat=null;
-function openCat(c){ecat=c||null;$('#catTitle').textContent=c?'Editar categoria':'Nova categoria';$('#cNome').value=c?c.n:'';$('#cTipo').value=c?c.t:'Saída';$('#cConta').value=c?c.c:'pes';$('#cOrc').value=c?fmtN(c.o):'';$('#catDel').hidden=!c;$('#dCat').showModal()}
+function openCat(c){ecat=c||null;$('#catTitle').textContent=c?'Editar categoria':'Nova categoria';$('#cNome').value=c?c.n:'';$('#cTipo').value=c?c.t:'Saída';$('#cConta').value=c?c.c:'pes';if(S.prof.tipo==='pf')$('#cConta').value='pes';$('#cOrc').value=c?fmtN(c.o):'';$('#catDel').hidden=!c;$('#dCat').showModal()}
 $('#addCat').onclick=()=>openCat();$('#catCancel').onclick=()=>$('#dCat').close();
 $('#catlist').onclick=e=>{const b=e.target.closest('[data-cat]');if(b)openCat(S.cats.find(c=>c.id===b.dataset.cat))};
 $('#catDel').onclick=()=>{if(!ecat)return;if(S.tx.some(x=>x.cat===ecat.id)){toast('Há lançamentos nesta categoria. Mude-os antes de excluir.');return}S.cats=S.cats.filter(c=>c!==ecat);save();$('#dCat').close();render()};
@@ -755,7 +760,7 @@ async function pull(){
  acc=a||null;try{localStorage.setItem(ACC,JSON.stringify({uid:user.id,acc}))}catch(e){}
  if(d&&d.conteudo&&d.conteudo.tx){S=d.conteudo;S.orc=S.orc||[];S.rec=S.rec||[];S.das=S.das||{};S.owner=user.id}
  else{const real=S.owner===user.id||(!S.owner&&S.tx.some(x=>!x.demo));
-  if(!real){S=blankState(user.email);const nm=user.user_metadata&&user.user_metadata.nome;if(nm)S.prof.nome=nm}else S.tx=S.tx.filter(x=>!x.demo);S.owner=user.id;S.demo=false;schedulePush(0)}
+  if(!real){S=blankState(user.email);const nm=user.user_metadata&&user.user_metadata.nome;if(nm)S.prof.nome=nm;const tp=user.user_metadata&&user.user_metadata.tipo;if(tp)S.prof.tipo=tp}else S.tx=S.tx.filter(x=>!x.demo);S.owner=user.id;S.demo=false;schedulePush(0)}
  try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
  genRec();applyTipo();render();renderAcc()}
 function schedulePush(ms=1500){if(!sb||!user||blocked())return;clearTimeout(pushT);pushT=setTimeout(async()=>{
@@ -788,12 +793,12 @@ $('#logout').onclick=doLogout;$('#gOut').onclick=doLogout;
 $('#gCsv').onclick=()=>$('#expCsv').click();
 document.querySelectorAll('.gCsv2').forEach(b=>b.onclick=()=>$('#expCsv').click());document.querySelectorAll('.gOut2').forEach(b=>b.onclick=doLogout);
 $('#gToCad').onclick=()=>showGate('cad');$('#gToLogin').onclick=()=>showGate('login');
-$('#fCad').onsubmit=async e=>{e.preventDefault();if(!sb)return;const nome=$('#cNomeU').value.trim(),email=$('#cEmailU').value.trim(),pw=$('#cPassU').value;
+$('#fCad').onsubmit=async e=>{e.preventDefault();if(!sb)return;const tipoU=$('#cTipoU').value,nome=$('#cNomeU').value.trim(),email=$('#cEmailU').value.trim(),pw=$('#cPassU').value;
  if(pw.length<8){$('#gMsg').textContent='A senha precisa ter pelo menos 8 caracteres.';return}
  $('#gMsg').textContent='Criando a sua conta...';
- const{data,error}=await sb.auth.signUp({email,password:pw,options:{data:{nome},emailRedirectTo:location.origin+location.pathname}});
+ const{data,error}=await sb.auth.signUp({email,password:pw,options:{data:{nome,tipo:tipoU},emailRedirectTo:location.origin+location.pathname}});
  if(error){$('#gMsg').textContent=/registered|already/i.test(error.message)?'Este e-mail já tem conta. Toque em "Já tenho conta: entrar".':'Não foi possível criar a conta agora. Tente de novo.';return}
- if(data.session){user=data.session.user;hideGate();try{await pull();S.prof.nome=nome;save();render()}catch(e){}return}
+ if(data.session){user=data.session.user;hideGate();try{await pull();S.prof.nome=nome;S.prof.tipo=tipoU;save();applyTipo();render()}catch(e){}return}
  showGate('login','Pronto! Enviamos um link de confirmação para '+email+'. Abra o e-mail (confira o spam), confirme e depois entre aqui.')};
 
 // dados
