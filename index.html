@@ -167,7 +167,7 @@ nav button{font-size:11px}
   <div class="card"><div class="months" id="months"></div>
     <div class="legend"><span><i style="background:var(--el)"></i>Entradas</span><span><i style="background:light-dark(#002A66,#7fa6d8)"></i>Saídas</span></div></div>
   <div class="h"><h2>Saldo realizado</h2></div>
-  <div class="card kpi"><span>Tudo o que entrou menos o que saiu até hoje</span><b id="k-saldo"></b><i id="k-saldo2"></i></div>
+  <div class="card kpi"><span id="k-saldoL">Tudo o que entrou menos o que saiu até hoje</span><b id="k-saldo"></b><i id="k-saldo2"></i></div>
 </section>
 
 <section id="v-tx">
@@ -269,7 +269,8 @@ nav button{font-size:11px}
   <label>Atividade do MEI<select id="pAtiv"><option value="servico">Serviços (ISS R$ 5)</option><option value="comercio">Comércio ou indústria (ICMS R$ 1)</option><option value="ambos">Comércio e serviços (R$ 6)</option></select></label>
   <div class="two"><label>INSS do DAS (R$)<input id="pInss" inputmode="decimal"></label><label>Limite anual (R$)<input id="pLim" inputmode="decimal"></label></div>
   </div>
-  <label>Saldo inicial em caixa (R$)<input id="pSaldo" inputmode="decimal"></label>
+  <div class="two"><label>Saldo inicial da conta pessoal (R$)<input id="pSaldo" inputmode="decimal"></label><label id="lSaldoMei">Saldo inicial da conta do MEI (R$)<input id="pSaldoMei" inputmode="decimal"></label></div>
+  <p class="note" style="margin:0">Quanto havia em cada conta (banco e dinheiro) antes do primeiro lançamento no app.</p>
   <div class="btns"><button type="button" class="btn sec" id="profCancel">Cancelar</button><button class="btn">Salvar</button></div>
 </form></dialog>
 
@@ -448,8 +449,11 @@ function renderHome(){renderWeek();
  $('#months').innerHTML=data.map(d=>`<div title="${mName(d.k)}: entradas ${brl(d.i)}, saídas ${brl(d.o)}"><div class="c"><i style="height:${(d.i/M*100).toFixed(1)}%"></i><i style="height:${(d.o/M*100).toFixed(1)}%"></i></div><small${d.k===cur?' style="font-weight:700;color:var(--ink)"':''}>${MES[+d.k.slice(5)-1].slice(0,3)}</small></div>`).join('');
  // saldo
  const t=today(),all=S.tx.filter(x=>inScope(x)&&x.st==='Realizado'&&x.d<=t);
- const sal=(scope==='mei'?0:S.prof.saldo)+sum(all.filter(x=>x.tipo==='Entrada'))-sum(all.filter(x=>x.tipo==='Saída'));
+ const ini=scope==='mei'?(S.prof.saldoMei||0):scope==='pes'?(S.prof.saldo||0):(S.prof.saldo||0)+(S.prof.tipo==='pf'?0:(S.prof.saldoMei||0));
+ const sal=ini+sum(all.filter(x=>x.tipo==='Entrada'))-sum(all.filter(x=>x.tipo==='Saída'));
  $('#k-saldo').textContent=brl(sal);
+ const salDe=c=>{const r=S.tx.filter(x=>x.conta===c&&x.st==='Realizado'&&x.d<=t);return(c==='mei'?(S.prof.saldoMei||0):(S.prof.saldo||0))+sum(r.filter(x=>x.tipo==='Entrada'))-sum(r.filter(x=>x.tipo==='Saída'))};
+ $('#k-saldoL').textContent=S.prof.tipo==='pf'?'Saldo da conta pessoal hoje':scope==='mei'?'Saldo da conta do MEI hoje':scope==='pes'?'Saldo da conta pessoal hoje':'Saldo total hoje · Pessoal '+brl(salDe('pes'))+' · MEI '+brl(salDe('mei'));
  const fut=S.tx.filter(x=>inScope(x)&&x.st==='Previsto');
  $('#k-saldo2').textContent='Com os previstos: '+brl(sal+sum(fut.filter(x=>x.tipo==='Entrada'))-sum(fut.filter(x=>x.tipo==='Saída')));
  // alerta DAS
@@ -544,10 +548,10 @@ $('#fTx').onsubmit=e=>{e.preventDefault();const v=num($('#iVal').value);if(v<=0)
 $('#txlist').onclick=e=>{const b=e.target.closest('[data-id]');if(b)openTx(S.tx.find(x=>x.id===b.dataset.id))};
 
 // perfil
-$('#openProfile').onclick=()=>{const p=S.prof;$('#pNome').value=p.nome;$('#pCnpj').value=p.cnpj||'';$('#pFone').value=p.fone||'';$('#pEmail').value=p.email||'';$('#pCidade').value=p.cidade||'';$('#pCor').value=p.cor||'#002A66';pendLogo=undefined;$('#pLogo').value='';showLogo(p.logo||'');$('#pTipo').value=p.tipo;$('#meiFields').hidden=p.tipo==='pf';$('#pAtiv').value=p.ativ;$('#pInss').value=fmtN(p.inss);$('#pLim').value=fmtN(p.lim);$('#pSaldo').value=fmtN(p.saldo);$('#dProf').showModal()};
-$('#pTipo').onchange=()=>{$('#meiFields').hidden=$('#pTipo').value==='pf'};
+$('#openProfile').onclick=()=>{const p=S.prof;$('#pNome').value=p.nome;$('#pSaldoMei').value=fmtN(p.saldoMei||0);$('#lSaldoMei').hidden=p.tipo==='pf';$('#pCnpj').value=p.cnpj||'';$('#pFone').value=p.fone||'';$('#pEmail').value=p.email||'';$('#pCidade').value=p.cidade||'';$('#pCor').value=p.cor||'#002A66';pendLogo=undefined;$('#pLogo').value='';showLogo(p.logo||'');$('#pTipo').value=p.tipo;$('#meiFields').hidden=p.tipo==='pf';$('#pAtiv').value=p.ativ;$('#pInss').value=fmtN(p.inss);$('#pLim').value=fmtN(p.lim);$('#pSaldo').value=fmtN(p.saldo);$('#dProf').showModal()};
+$('#pTipo').onchange=()=>{const pf=$('#pTipo').value==='pf';$('#meiFields').hidden=pf;$('#lSaldoMei').hidden=pf};
 $('#profCancel').onclick=()=>$('#dProf').close();
-$('#fProf').onsubmit=e=>{e.preventDefault();if(pendLogo!==undefined)S.prof.logo=pendLogo;Object.assign(S.prof,{fone:$('#pFone').value.trim(),email:$('#pEmail').value.trim(),cidade:$('#pCidade').value.trim(),cor:$('#pCor').value,cnpj:$('#pCnpj').value.trim(),nome:$('#pNome').value.trim()||'Meu negócio',tipo:$('#pTipo').value,ativ:$('#pAtiv').value,inss:num($('#pInss').value)||81.05,lim:num($('#pLim').value)||81000,saldo:num($('#pSaldo').value)});save();$('#dProf').close();applyTipo();render();toast('Perfil salvo')};
+$('#fProf').onsubmit=e=>{e.preventDefault();if(pendLogo!==undefined)S.prof.logo=pendLogo;S.prof.saldoMei=num($('#pSaldoMei').value);Object.assign(S.prof,{fone:$('#pFone').value.trim(),email:$('#pEmail').value.trim(),cidade:$('#pCidade').value.trim(),cor:$('#pCor').value,cnpj:$('#pCnpj').value.trim(),nome:$('#pNome').value.trim()||'Meu negócio',tipo:$('#pTipo').value,ativ:$('#pAtiv').value,inss:num($('#pInss').value)||81.05,lim:num($('#pLim').value)||81000,saldo:num($('#pSaldo').value)});save();$('#dProf').close();applyTipo();render();toast('Perfil salvo')};
 function applyTipo(){const pf=S.prof.tipo==='pf';$('#lcConta').hidden=pf;$('#scope').hidden=pf;$('nav button[data-v=das]').hidden=pf;$('nav button[data-v=orc]').hidden=pf;if(pf){scope='all';if(view==='das'||view==='orc')view='home'}}
 
 // categorias
@@ -767,7 +771,7 @@ async function pull(){
 let dirty=false;
 function schedulePush(ms=1500){if(!sb||!user)return;dirty=true;if(blocked())return;clearTimeout(pushT);pushT=setTimeout(async()=>{
  const{error}=await sb.from('dados').upsert({user_id:user.id,conteudo:S,atualizado_em:new Date().toISOString()});
- if(error){console.error(error);$('#syncNote').textContent='Não foi possível salvar na nuvem agora. Os dados estão guardados neste aparelho.';if(!schedulePush.warned){schedulePush.warned=1;toast('Atenção: não foi possível salvar na nuvem. Os dados continuam neste aparelho.')}}else{dirty=false;schedulePush.warned=0;$('#syncNote').textContent='Salvo na nuvem às '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}},ms)}
+ if(error){console.error(error);$('#syncNote').textContent='Não foi possível salvar na nuvem agora. Os dados estão guardados neste aparelho. (Detalhe: '+(error.code||'')+' '+(error.message||'')+')';if(!schedulePush.warned){schedulePush.warned=1;toast('Atenção: não foi possível salvar na nuvem. Os dados continuam neste aparelho.')}}else{dirty=false;schedulePush.warned=0;$('#syncNote').textContent='Salvo na nuvem às '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}},ms)}
 function loadLib(){return window.supabase?Promise.resolve():new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js';s.onload=res;s.onerror=rej;document.head.append(s)})}
 async function initAuth(){
  if(!SUPA.url||!SUPA.key)return;
@@ -823,7 +827,7 @@ $('#textCancel').onclick=()=>$('#dText').close();
 $('#textAct').onclick=async()=>{if(textMode==='rec'){saveRec();return}if(textMode==='imp'){try{const s=JSON.parse($('#textArea').value);if(!s.tx||!s.cats||!s.prof)throw 0;S=s;S.das=S.das||{};save();$('#dText').close();applyTipo();render();toast('Backup restaurado')}catch(e){toast('Backup inválido')}return}
  try{await navigator.clipboard.writeText($('#textArea').value);toast('Copiado')}catch(e){$('#textArea').select();toast('Selecione e copie o texto')}};
 $('#clearDemo').onclick=()=>{const b=$('#clearDemo b');if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Toque de novo para confirmar';return}
- S.tx=S.tx.filter(x=>!x.demo);for(const k in S.das)if(!S.tx.some(x=>x.dasRef===k))delete S.das[k];S.demo=false;S.prof.saldo=0;save();b.dataset.sure='';b.textContent='Apagar dados de exemplo';render();toast('Exemplos apagados')};
+ S.tx=S.tx.filter(x=>!x.demo);for(const k in S.das)if(!S.tx.some(x=>x.dasRef===k))delete S.das[k];S.demo=false;S.prof.saldo=0;S.prof.saldoMei=0;save();b.dataset.sure='';b.textContent='Apagar dados de exemplo';render();toast('Exemplos apagados')};
 
 genRec();applyTipo();render();initAuth();
 if(window.claude&&claude.use)claude.use('downloads').then(d=>{dl=d}).catch(()=>{});
