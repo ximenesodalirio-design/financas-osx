@@ -470,18 +470,19 @@ function renderTx(){
  }
  $('#txlist').innerHTML=h||`<div class="empty">Nenhum lançamento em ${mName(cur)}.<br>Toque no + para lançar.</div>`;
 }
-function nextDas(){
- const t=today();
- for(let i=-3;i<=1;i++){const k=ym(addM(t.slice(0,8)+'01',i-1));const venc=addM(k+'-20',1);
-  if(!S.das[k]&&(venc>=t||i<=0)){const[a,b,c]=venc.split('-').map(Number),[x,y,z]=t.split('-').map(Number);
-   const dias=Math.round((new Date(a,b-1,c)-new Date(x,y-1,z))/864e5);return{k,venc,dias}}}
- return null;
-}
+// DAS: com registros, o próximo é o mês seguinte ao último pago; sem registros, o do mês anterior (vence dia 20 deste mês)
+function dasStart(){const ks=Object.keys(S.das).sort();return ks.length?ks[0]:ym(addM(today().slice(0,8)+'01',-1))}
+function nextDas(){const t=today(),ks=Object.keys(S.das).sort(),base=ym(addM(t.slice(0,8)+'01',-1));
+ let k=ks.length?ym(addM(ks[ks.length-1]+'-01',1)):base;
+ if(ks.length)for(let x=ks[0];x<=ks[ks.length-1];x=ym(addM(x+'-01',1)))if(!S.das[x]){k=x;break}
+ if(k>base&&!ks.length)k=base;
+ const venc=addM(k+'-20',1),[a,b,c]=venc.split('-').map(Number),[x,y,z]=t.split('-').map(Number);
+ return{k,venc,dias:Math.round((new Date(a,b-1,c)-new Date(x,y-1,z))/864e5)}}
 function renderDas(){
  const y=cur.slice(0,4),t=today();$('#dasYear').textContent='DAS de '+y;
  $('#dasGrid').innerHTML=MES.map((m,i)=>{const k=y+'-'+pad(i+1),venc=addM(k+'-20',1),p=S.das[k];
-  const cls=p?'pago':venc<t?'venc':'';
-  return `<button class="dm ${cls}" data-k="${k}"><b>${m.slice(0,3)}</b><small>${p?'Pago '+brl(p.v):venc<t?'Vencido':'Vence '+venc.slice(8)+'/'+venc.slice(5,7)}</small><small>${p?p.d.split('-').reverse().join('/'):''}</small></button>`}).join('');
+  const antes=k<dasStart(),cls=p?'pago':(venc<t&&!antes)?'venc':'';
+  return `<button class="dm ${cls}" data-k="${k}"><b>${m.slice(0,3)}</b><small>${p?'Pago '+brl(p.v):antes&&venc<t?'Sem registro':venc<t?'Vencido':'Vence '+venc.slice(8)+'/'+venc.slice(5,7)}</small><small>${p?p.d.split('-').reverse().join('/'):''}</small></button>`}).join('');
  const n=nextDas();
  $('#dasNext').innerHTML=n?`<span class="pill">Próximo DAS</span><b>${brl(dasVal())}</b><span class="sub">Competência ${mName(n.k)} · ${n.dias<0?'vencido há '+(-n.dias)+' dia(s)':'vence em '+n.dias+' dia(s), '+n.venc.split('-').reverse().join('/')}</span>`:'<span class="pill">DAS em dia</span><b>Tudo pago</b>';
  $('#cnpjNote').textContent=S.prof.cnpj?'CNPJ: '+S.prof.cnpj:'Cadastre o seu CNPJ em Mais ▸ Perfil para copiar com um toque.';
@@ -757,15 +758,16 @@ function renderAcc(){const st=accState(acc),b=$('#accBanner');
 function blankState(email){return{v:1,cats:CATS.map(c=>({...c,id:uid()})),prof:{nome:email?email.split('@')[0]:'Meu negócio',tipo:'mei',ativ:'servico',inss:81.05,lim:81000,saldo:0},das:{},tx:[],orc:[],rec:[]}}
 async function pull(){
  const[{data:a},{data:d}]=await Promise.all([sb.from('assinaturas').select('*').eq('user_id',user.id).maybeSingle(),sb.from('dados').select('conteudo,atualizado_em').eq('user_id',user.id).maybeSingle()]);
- acc=a||null;try{localStorage.setItem(ACC,JSON.stringify({uid:user.id,acc}))}catch(e){}
+ acc=a||null;if(!a)$('#syncNote').textContent='Conta sem assinatura cadastrada no sistema: os dados ficam só neste aparelho. Avise a OSX.';try{localStorage.setItem(ACC,JSON.stringify({uid:user.id,acc}))}catch(e){}
  if(d&&d.conteudo&&d.conteudo.tx){S=d.conteudo;S.orc=S.orc||[];S.rec=S.rec||[];S.das=S.das||{};S.owner=user.id}
  else{const real=S.owner===user.id||(!S.owner&&S.tx.some(x=>!x.demo));
   if(!real){S=blankState(user.email);const nm=user.user_metadata&&user.user_metadata.nome;if(nm)S.prof.nome=nm;const tp=user.user_metadata&&user.user_metadata.tipo;if(tp)S.prof.tipo=tp}else S.tx=S.tx.filter(x=>!x.demo);S.owner=user.id;S.demo=false;schedulePush(0)}
  try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
  genRec();applyTipo();render();renderAcc()}
-function schedulePush(ms=1500){if(!sb||!user||blocked())return;clearTimeout(pushT);pushT=setTimeout(async()=>{
+let dirty=false;
+function schedulePush(ms=1500){if(!sb||!user)return;dirty=true;if(blocked())return;clearTimeout(pushT);pushT=setTimeout(async()=>{
  const{error}=await sb.from('dados').upsert({user_id:user.id,conteudo:S,atualizado_em:new Date().toISOString()});
- if(error){$('#syncNote').textContent='Não foi possível salvar na nuvem agora. Os dados estão guardados no aparelho.'}else $('#syncNote').textContent='Salvo na nuvem às '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})},ms)}
+ if(error){console.error(error);$('#syncNote').textContent='Não foi possível salvar na nuvem agora. Os dados estão guardados neste aparelho.';if(!schedulePush.warned){schedulePush.warned=1;toast('Atenção: não foi possível salvar na nuvem. Os dados continuam neste aparelho.')}}else{dirty=false;schedulePush.warned=0;$('#syncNote').textContent='Salvo na nuvem às '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}},ms)}
 function loadLib(){return window.supabase?Promise.resolve():new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js';s.onload=res;s.onerror=rej;document.head.append(s)})}
 async function initAuth(){
  if(!SUPA.url||!SUPA.key)return;
@@ -788,7 +790,8 @@ $('#gForgot').onclick=async()=>{const em=$('#gEmail').value.trim();if(!em){$('#g
 $('#fNova').onsubmit=async e=>{e.preventDefault();const p=$('#gNova').value;if(p.length<8){$('#gMsg').textContent='Use pelo menos 8 caracteres.';return}
  const{error}=await sb.auth.updateUser({password:p});if(error){$('#gMsg').textContent='Não foi possível salvar a senha. Peça um novo link.';return}
  history.replaceState(null,'',location.pathname);const{data:{session}}=await sb.auth.getSession();user=session&&session.user;hideGate();toast('Senha criada');try{await pull()}catch(e){}};
-const doLogout=async()=>{try{await sb.auth.signOut()}catch(e){}try{localStorage.removeItem(ACC);localStorage.removeItem(KEY)}catch(e){}location.reload()};
+const doLogout=async e=>{const b=e&&e.currentTarget;if(dirty&&b&&b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Sair sem salvar?';toast('Há alterações que ainda não foram salvas na nuvem. Toque de novo para sair mesmo assim.');return}
+ try{await sb.auth.signOut()}catch(e){}try{localStorage.removeItem(ACC);localStorage.removeItem(KEY)}catch(e){}location.reload()};
 $('#logout').onclick=doLogout;$('#gOut').onclick=doLogout;
 $('#gCsv').onclick=()=>$('#expCsv').click();
 document.querySelectorAll('.gCsv2').forEach(b=>b.onclick=()=>$('#expCsv').click());document.querySelectorAll('.gOut2').forEach(b=>b.onclick=doLogout);
